@@ -1,0 +1,52 @@
+# Mirror this repository into the Hugging Face Space on every push to main.
+#
+# Uses the official huggingface/hub-sync action, which uploads file CONTENTS via
+# the hf CLI rather than doing a git-to-git push. That matters here: the Space was
+# created through the web UI and already carries its own initial commit, so a
+# direct git push would fail on unrelated histories and need --force. File
+# mirroring sidesteps that entirely.
+#
+# The action excludes .github/ and .git/ automatically, so this workflow file does
+# not end up in the Space. Files deleted from this repo are deleted from the Hub.
+#
+# One-time setup: add a WRITE access token from https://huggingface.co/settings/tokens
+# as a repository secret named HF_TOKEN_2
+# (Settings -> Secrets and variables -> Actions -> New repository secret).
+
+name: Sync to Hugging Face Hub
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:        # lets you trigger a sync by hand from the Actions tab
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      # hf_token is a required input, so a missing or empty secret fails the job
+      # within seconds and with no useful message. Check it first and say why.
+      - name: Check HF_TOKEN is present
+        run: |
+          if [ -z "${{ secrets.HF_TOKEN_2 }}" ]; then
+            echo "::error::HF_TOKEN_2 secret is empty or not set."
+            echo "Add it at Settings -> Secrets and variables -> Actions -> New repository secret."
+            echo "Name it exactly HF_TOKEN_2. Create the token at https://huggingface.co/settings/tokens"
+            echo "with WRITE access. If you use a fine-grained token, it must also be granted"
+            echo "write permission on the Space repo itself, not just the account."
+            exit 1
+          fi
+          echo "HF_TOKEN is set (${#HF_TOKEN} characters)."
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN_2 }}
+
+      - uses: huggingface/hub-sync@v0.2.1
+        with:
+          github_repo_id: ${{ github.repository }}
+          huggingface_repo_id: HWu0101/Token-Ceiling
+          # Must be set explicitly — the action defaults to gradio, and this is a
+          # plain static page with no SDK.
+          space_sdk: static
+          hf_token: ${{ secrets.HF_TOKEN_2 }}
