@@ -1981,7 +1981,7 @@ const LLM = (() => {
   body { --mf: color-mix(in srgb, var(--acc) 50%, var(--bg)); --mr: color-mix(in srgb, var(--acc) 15%, var(--bg)); --mh: color-mix(in srgb, var(--acc) 22%, var(--bg)); }
   body.dark { --mf: color-mix(in srgb, var(--acc) 56%, var(--bg)); --mr: color-mix(in srgb, var(--acc) 20%, var(--bg)); --mh: color-mix(in srgb, var(--acc) 26%, var(--bg)); }
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { background: var(--bg); }
+  html { background: var(--bg); overflow-x: clip; }   /* a backstop only: in an embedding frame (iOS) body's overflow-x alone still lets a stray line widen the page */
   /* the theme lives on body, but the canvas behind it is html's: mirror it there so no light strip shows below short pages or on overscroll, and let scrollbars follow */
   html.dark { background: #0f0f0e; color-scheme: dark; }
   body { background: var(--bg); color: var(--ink); font: 16px/1.55 var(--text); -webkit-font-smoothing: antialiased; overflow-x: hidden;
@@ -2102,7 +2102,8 @@ const LLM = (() => {
   /* names that do not run: one component in every view. Collapsed to its first lines, opens on hover */
   .outl { font-size: 14px; line-height: 23px; color: var(--ink3); max-height: 46px; overflow: hidden; transition: max-height .6s ease; }
   .outl:hover { max-height: 400px; }
-  .outl .lead { white-space: nowrap; margin-right: 12px; color: var(--ink2); }
+  @media (hover: none) { .outl { max-height: none; } }      /* no hover to open it with: show the whole list */
+  .outl .lead { white-space: nowrap; margin-right: 8px; color: var(--ink2); }
   .outl .lead b { color: var(--red); font-weight: 600; }
   .outl .n { margin-right: 14px; cursor: pointer; font-weight: 300; color: var(--ink3); white-space: nowrap; transition: color .2s; }
   .outl .n:hover { color: var(--ink); }
@@ -2433,7 +2434,11 @@ const LLM = (() => {
     .wrap { padding: 0 18px 28px; }
     .top { padding-top: 20px; align-items: center; row-gap: 16px; }
     .brand { font-size: 12.5px; letter-spacing: .12em; flex-basis: 100%; }
-    .qual .qs .qt em:nth-child(2) { display: none; }
+    /* quality rows: the benchmark's name gets a line of its own (no ellipsis), its mark and score the full width under it */
+    .qual .qr { grid-template-columns: minmax(0, 1fr) 62px; grid-template-areas: "n n" "t v"; row-gap: 3px; }
+    .qual .qr .qn { grid-area: n; white-space: normal; overflow: visible; }
+    .qual .qr .qt { grid-area: t; } .qual .qr .qv { grid-area: v; }
+    .qual .qr.qs { row-gap: 0; }
     .tag { gap: 14px; font-size: 14px; }
     .tag .asof { display: none; }
     .top nav.opts { gap: 6px 18px; flex-wrap: wrap; font-size: 15px; }
@@ -2448,6 +2453,7 @@ const LLM = (() => {
     .row .rt .hv { display: none; }
     #rail .it { width: calc(100vw - 36px); }
     #rail .outl { width: calc(100vw - 36px); }
+    .outl .lead { white-space: normal; }
     .sqcap { white-space: normal; }
     .cell .cs { white-space: normal; max-width: var(--cw, 160px); line-height: 1.35; }
     .skykey { flex-wrap: wrap; gap: 6px 16px; white-space: normal; }
@@ -2586,6 +2592,11 @@ const LLM = (() => {
   // the same arrow with a head at each end, upright: a value that drags both ways (the budget line)
   const ARW2svg = (x, y, cls = 'ax-a') => `<path class="${cls}" transform="translate(${x} ${y})" d="M5 0.9V13.1M1.7 4.2L5 0.9L8.3 4.2M1.7 9.8L5 13.1L8.3 9.8"/>`;
   const tw = (s, px) => String(s).replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, 'x').length * px * 0.5;
+  // measured width of plain text in the page's own faces (for wrapping decisions, where the estimate above is too rough)
+  let MWC = null; try { MWC = document.createElement('canvas').getContext('2d'); } catch (e) {} const MWF = {};
+  const mw = (s, px, wt) => { if (!MWC) return tw(s, px) * 1.1; const k = px + '|' + (wt || 400);
+    if (!MWF[k]) { const cs = getComputedStyle(document.documentElement); MWF[k] = `${wt || 400} ${px}px ${cs.getPropertyValue(wt ? '--sans' : '--text').trim() || 'sans-serif'}`; }
+    MWC.font = MWF[k]; return Math.ceil(MWC.measureText(String(s)).width * 1.03); };
 
   // ---------------- state (one state, three doors, three views) ----------------
   const S = { door: 'machine', view: 'squares', hw: 'r5080', ctx: 131072, uc: 'Coding', model: null,
@@ -2774,7 +2785,8 @@ const LLM = (() => {
     if (sV > 0.5) g += R(ox, oy - sV, sV, sV, 'q-vo');
     if (o.labels) g += sqLabels(c, ox, oy, { sM, sV, sN, sKV, sT, A }, o);
     else if (o.size && A && sN > sM + 0.5) g += `<text x="${(ox + sN - 6).toFixed(1)}" y="${(oy - sN + 17).toFixed(1)}" class="q-t red" text-anchor="end">needs ${gb(c.N)} GB</text>`;
-    if (o.frame) g += `<rect class="frame" x="-7" y="${(oy - Math.max(sM, sN) - 7).toFixed(1)}" width="${(Math.max(sM, sN) + 14 + (sT > 1 ? sT + 16 : 0)).toFixed(1)}" height="${(Math.max(sM, sN, sT) + 14).toFixed(1)}" rx="3"/>`;
+    if (o.frame) { const side = sT > 1 && A && !o.tbBelow && !(o.tbMax != null && sT > o.tbMax);   // the frame takes in the table only where it is drawn beside the square
+      g += `<rect class="frame" x="-7" y="${(oy - Math.max(sM, sN, side ? sT : 0) - 7).toFixed(1)}" width="${(Math.max(sM, sN) + 14 + (side ? sT + 16 : 0)).toFixed(1)}" height="${(Math.max(sM, sN, side ? sT : 0) + 14).toFixed(1)}" rx="3"/>`; }
     return g;
   }
   // direct labels: every ring of the nested squares carries its own label in its own free band, so nothing sits on a line
@@ -2847,7 +2859,8 @@ const LLM = (() => {
     keep.forEach((x, i) => {
       const L = x.L, y = oy + 18 + 18 * i;
       s += `<line class="q-ld" x1="${x.xa.toFixed(1)}" y1="${(oy + 3).toFixed(1)}" x2="${x.xa.toFixed(1)}" y2="${(y - 4).toFixed(1)}"/>`;
-      s += T(x.xa + 5, y, nb(L), L.cls, L.ref);
+      const lw = mw(L.n, 14, 600) + mw(' ' + L.t, 14);                       // too wide to the right of its leader (a phone): it reads leftward instead
+      s += o.maxW && x.xa + 5 + lw > o.maxW && x.xa - 5 - lw >= 0 ? T(x.xa - 5, y, nb(L), L.cls, L.ref, 'end') : T(x.xa + 5, y, nb(L), L.cls, L.ref);
     });
     if (sT > 1 && !o.tbBelow && !(o.tbMax != null && sT > o.tbMax)) {
       const tx = ox + Math.max(sM, sN) + 16;
@@ -2898,17 +2911,19 @@ const LLM = (() => {
   // ---------------- the headroom ruler ----------------
   // ink bar = achieved out of the box (±30% band); orange dot = measured; blue tick = plain ceiling (memory bandwidth);
   // blue band = the same limit stretched by drafting, ending at the max; blue tint from achieved to the max = room left.
+  // a label may run to several lines (l.lines); it then takes that many neighbouring lanes, all starting at one x
   function lanes(L, W) {
     const used = { up: [], dn: [] };
     L.forEach(l => {
+      const n = l.lines ? l.lines.length : 1;
       const span = a => a === 's' ? [l.x, l.x + l.w] : a === 'e' ? [l.x - l.w, l.x] : [l.x - l.w / 2, l.x + l.w / 2];
       let a = l.a, [x0, x1] = span(a);
       if (x1 > W) { a = 'e'; [x0, x1] = span(a); } if (x0 < 0) { a = 's'; [x0, x1] = span(a); }
       if (x1 > W) { x0 = Math.max(0, W - l.w); x1 = x0 + l.w; }
       const sides = l.side === 'any' ? ['up', 'dn'] : [l.side];
       for (let k = 0; k < 4 && l.lane == null; k++) for (const sd of sides) {
-        const u = used[sd][k] || (used[sd][k] = []);
-        if (u.every(([p, q]) => x1 + 14 < p || x0 > q + 14)) { u.push([x0, x1]); l.lane = k; l.sd = sd; break; }
+        const free = Array.from({ length: n }, (_, i) => used[sd][k + i] || []).every(u => u.every(([p, q]) => x1 + 14 < p || x0 > q + 14));
+        if (free) { for (let i = 0; i < n; i++) (used[sd][k + i] || (used[sd][k + i] = [])).push([x0, x1]); l.lane = k; l.sd = sd; break; }
       }
       l.x0 = x0;
     });
@@ -2943,23 +2958,31 @@ const LLM = (() => {
         lab(xm, 'm', 'dn', r.spec ? 'max, with drafting' : 'max', 'c', 'sp:max');
         if (r.spec && xm - xc > 80) lab(xc, 'm', 'dn', 'ceiling', 'c', 'sp:ceil');
       } else {
-        const mx = r.spec ? `max · ${esc(r.drafter)}, ${f(r.spec[0])}–${f(top)}` : 'max · memory-bandwidth ceiling';
-        lab(xm, 'm', 'up', `<b>${f(top)}</b>${mx}`, 'c', 'sp:max', big(f(top), mx));
-        const ot = 'out of the box ±30%' + (r.best ? '' : ' · no measured run yet');
-        lab(xo, 'e', 'dn', `<b>${f(r.oob)}</b>${ot}`, 'o', 'sp:oob', big(f(r.oob), ot));
+        // number + words; wider than the ruler (a phone), the words break onto further lines at their " · " joins
+        const labN = (x, a, side, num, parts, cl, ref) => {
+          const nw = num ? mw(num, 18, 600) + 5 : 0, lw = (ln, i) => (i ? 0 : nw) + mw(ln.join(' · '), 14);
+          const lines = [[]];
+          parts.filter(Boolean).forEach(p => { const ln = lines[lines.length - 1]; ln.push(p); if (ln.length > 1 && lw(ln, lines.length - 1) > W) { ln.pop(); lines.push([p]); } });
+          const html = lines.map((ln, i) => (i || !num ? '' : `<b>${num}</b>`) + esc(ln.join(' · ')));
+          const w = Math.min(W, Math.max(...lines.map(lw)));
+          L.push({ x, a, side, html: html[0], lines: html.length > 1 ? html : null, cl, ref, w });
+        };
+        labN(xm, 'm', 'up', f(top), r.spec ? ['max', `${r.drafter}, ${f(r.spec[0])}–${f(top)}`] : ['max', 'memory-bandwidth ceiling'], 'c', 'sp:max');
+        labN(xo, 'e', 'dn', f(r.oob), ['out of the box ±30%', r.best ? '' : 'no measured run yet'], 'o', 'sp:oob');
         if (r.best) {
-          const b = r.best, t = `measured · ${b.eng}, ${month(b.date)}${b.ctxScaled ? ` · carried from ${CL(b.measuredAt) || '8k'}` : ''}${b.q4 === 0 ? ' · not 4-bit' : ''}${b.you ? " · author's run" : b.src === 'user-reported' ? ' · author-reported' : ''}`;
-          lab(X(b.v), 's', 'dn', `<b>${f(b.v)}</b>${esc(t)}`, 'm', 'sp:best', big(f(b.v), t));
+          const b = r.best;
+          labN(X(b.v), 's', 'dn', f(b.v), ['measured', `${b.eng}, ${month(b.date)}`, b.ctxScaled ? `carried from ${CL(b.measuredAt) || '8k'}` : '',
+            b.q4 === 0 ? 'not 4-bit' : '', b.you ? "author's run" : b.src === 'user-reported' ? 'author-reported' : ''], 'm', 'sp:best');
         }
-        if (r.spec) lab(xc, 'm', 'up', `<b>${f(r.ceil)}</b>ceiling`, 'c', 'sp:ceil', big(f(r.ceil), 'ceiling'));
-        const rt = `room left${r.best ? '' : ''} · ${Math.round(rm.pct * 100)}% reached`;
-        lab((xa + xm) / 2, 'm', 'any', `<b>${xfmt(rm.x)}×</b>${rt}`, 'c', 'sp:room', big(xfmt(rm.x) + '×', rt));
-        if (r.ceilFlag) lab(xc, 's', 'dn', 'the engine already beats the plain bound here', 'f', null);
+        if (r.spec) labN(xc, 'm', 'up', f(r.ceil), ['ceiling'], 'c', 'sp:ceil');
+        labN((xa + xm) / 2, 'm', 'any', xfmt(rm.x) + '×', ['room left', `${Math.round(rm.pct * 100)}% reached`], 'c', 'sp:room');
+        if (r.ceilFlag) labN(xc, 's', 'dn', '', ['the engine already beats the plain bound here'], 'f', null);
       }
       if (o.upOnly) L.forEach(l => { l.side = 'up'; });            // a star on the horizon keeps its labels above the axis
       const n = lanes(L, W); up = n.up; dn = n.dn;
-      L.forEach(l => { if (l.lane == null) return; const t = l.sd === 'up' ? -34 - 22 * l.lane : 10 + 22 * l.lane;
-        s += `<span class="lb ${l.cl}${key ? ' k' : ''}"${l.ref ? ' ' + R(l.ref) : ''} style="left:${px(l.x0)};top:${t}px">${l.html}</span>`; });
+      L.forEach(l => { if (l.lane == null) return; const rows = l.lines || [l.html];
+        rows.forEach((h, i) => { const ln = l.sd === 'up' ? l.lane + rows.length - 1 - i : l.lane + i, t = l.sd === 'up' ? -34 - 22 * ln : 10 + 22 * ln;
+          s += `<span class="lb ${l.cl}${key ? ' k' : ''}"${l.ref ? ' ' + R(l.ref) : ''} style="left:${px(l.x0)};top:${t}px">${h}</span>`; }); });
     }
     if (o.ticks) {
       const ty = (dn ? 12 + 22 * dn : 12);
@@ -3093,7 +3116,7 @@ const LLM = (() => {
     e.nm.style.opacity = a; e.nm.classList.toggle('click', !!click && a > 0.05);
   };
   const nameW = (e, it) => (e.t.offsetWidth || it.label.length * 15);
-  const outList = (lead, its) => `<span class="lead">${lead}</span>` + its.map(it => `<span class="n${it.id === selId() ? ' on' : ''}" data-id="${esc(it.id)}" data-hov="${esc(it.id)}">${esc(it.label)}</span>`).join(' ');
+  const outList = (lead, its) => `<span class="lead">${lead}</span> ` + its.map(it => `<span class="n${it.id === selId() ? ' on' : ''}" data-id="${esc(it.id)}" data-hov="${esc(it.id)}">${esc(it.label)}</span>`).join(' ');
   const wireOut = el => el.querySelectorAll('.n').forEach(n => n.addEventListener('click', ev => { ev.stopPropagation(); select(n.dataset.id); }));
 
   // ======================= SQUARES VIEW =======================
@@ -3110,6 +3133,7 @@ const LLM = (() => {
       const BW = ph ? Wst : stk ? Math.round(Wst * 0.5) : Math.round(Math.max(420, Math.min(Wst * 0.42, 600)));
       const B = ph ? Math.round(Math.min(Wst - 6, 420)) : stk ? Math.round(Math.min(BW - 30, Math.max(360, H - 60))) : Math.round(Math.max(380, H - 60));
       $('legend').style.maxWidth = S.view === 'squares' && !ph ? BW + 'px' : '';
+      BIG.o.maxW = ph ? Wst : 0;
       const big = $('big'); big.setAttribute('width', BW + 10); big.setAttribute('height', B + 8 + BELOW); big.setAttribute('viewBox', `0 0 ${BW + 10} ${B + 8 + BELOW}`);
       big.style.top = '0px';
       const cx = $('sqctx'); cx.style.left = '0px'; cx.style.top = (B + 24 + BELOW) + 'px';
@@ -3277,7 +3301,9 @@ const LLM = (() => {
       e.hv.innerHTML = `${full ? '' : `<span class="n">${esc(it.label)}</span> · `}up to <span class="mem">${f(tmax(r))}</span> tok/s · ${f(r.oob)} out of the box${r.best ? ` · <span class="msr">${f(r.best.v)} measured</span>` : ''}`;
       e.pr.innerHTML = it.price ? price(it.h) + (it.id === MINE ? '<span class="yours">yours</span>' : '') : '';
       LG[it.id] = { y, full };
-      if (S.view === 'list') setName(e, 0, y, kL, full ? (isOpen ? 1 : aOf(it)) : 0, false);
+      // on a phone a long name + "runs …" shrinks to the screen's width rather than running off it
+      const nw = nameW(e, it) + (e.sub.textContent ? 14 + mw(e.sub.textContent, 16, 300) : 0), k = FORM === 'phone' ? Math.max(0.52, Math.min(kL, (W - 4) / nw)) : kL;
+      if (S.view === 'list') setName(e, 0, y + (kL - k) * 38, k, full ? (isOpen ? 1 : aOf(it)) : 0, false);
       let h = full ? RH : 10;
       if (key && full) h += rl.dn - 4;
       if (isOpen) { detY = y + lineY + rl.dn + 26; h = lineY + rl.dn + 26 + detH() + 40; }
@@ -3472,9 +3498,9 @@ const LLM = (() => {
       if (selId()) one(selId(), true);
       const it = D.byId[selId()], p = it && SG.pos && SG.pos[it.id];
       if (p && S.door === 'machine' && it.q && it.q.lo != null) {
-        const y1 = SG.yQ(it.q.hi), y2 = SG.yQ(it.q.lo);
+        const y1 = SG.yQ(it.q.hi), y2 = SG.yQ(it.q.lo), qx = FORM === 'phone' ? -11 : -18;   // a phone's margin is narrower
         // projected onto the quality axis at the left edge of the field, where no label is ever placed
-        s += `<i class="qband" style="left:-18px;top:${y1.toFixed(1)}px;height:${Math.max(2, y2 - y1).toFixed(1)}px" title="likely standing ${Math.round(it.q.lo * 100)}–${Math.round(it.q.hi * 100)}"></i><i class="qdot" style="left:-18px;top:${p.y.toFixed(1)}px"></i>`;
+        s += `<i class="qband" style="left:${qx}px;top:${y1.toFixed(1)}px;height:${Math.max(2, y2 - y1).toFixed(1)}px" title="likely standing ${Math.round(it.q.lo * 100)}–${Math.round(it.q.hi * 100)}"></i><i class="qdot" style="left:${qx}px;top:${p.y.toFixed(1)}px"></i>`;
       }
       ov.innerHTML = s; ov.style.opacity = 1;
       if (LIT) { const l = LIT; LIT = null; setLit(l); }
@@ -4111,7 +4137,8 @@ const LLM = (() => {
     }
     if (V === 'squares' && !mach) {
       D.items.forEach(it => { const e = E[it.id], p = SQG.pos[it.id]; if (!p || (D.show && !D.show.has(it.id) && it.id !== selId())) { if (e) setName(e, 0, 0, 0.5, 0, false); return; } const far = S.door === 'budget' && (!it.afford || !it.runs);
-        setName(e, p.x, p.y, FORM === 'phone' ? 0.47 : 0.5, it.id === selId() ? 1 : far ? .45 : selId() ? .72 : it.runs ? .95 : .5, true); });
+        const k0 = FORM === 'phone' ? 0.47 : 0.5, k = Math.max(0.36, Math.min(k0, (SQG.cw - 16) / Math.max(1, nameW(e, it))));   // a long name shrinks to its cell rather than running past it
+        setName(e, p.x, p.y, k, it.id === selId() ? 1 : far ? .45 : selId() ? .72 : it.runs ? .95 : .5, true); });
     }
     if (V === 'list' && LG.detY != null) det.style.top = LG.detY + 'px';
     baseH = h; st.style.height = Math.ceil(h + 10) + 'px';
