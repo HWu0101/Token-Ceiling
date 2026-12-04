@@ -33,6 +33,6 @@ Quality is a composite per use case of independent benchmarks (Epoch AI, LMArena
 numbers weighted lower.
 
 Data: LMArena (CC BY 4.0), Epoch AI Benchmarking Hub (CC BY 4.0), model makers' cards, engine release notes
-(Basalt, NInfer, Strata). Prices in AUD (USD switchable), November 2026.
+(Basalt, NInfer, Strata). Prices in AUD (USD switchable), December 2026.
 
 A single self-contained HTML file; no tracking, no network requests.
