@@ -29,8 +29,13 @@ machine instead:
 Three ways in: *I have a machine*, *I want a model*, *I have a budget*. Build your own machine from parts (cards,
 platform, RAM, or a unified-memory computer); it is saved on your device only.
 
-Quality is a composite per use case of independent benchmarks (Epoch AI, LMArena) with model makers' own
-numbers weighted lower.
+Quality ranks models on available results for each use case. Benchmarks share a common scale and related
+versions share weight. Missing tests do not pull a model toward the median. The band indicates approximate
+uncertainty. Maker results carry less weight. Their standings are calibrated against independent tests
+when at least eight models overlap and leave-one-out error improves. Raw results stay unchanged.
+
+Additional evaluations include Cognition, Terminal-Bench, Vals AI, Datacurve, Bug Hunt Bench and Mercor.
+Results from hosted models may differ from local quantized builds.
 
 Data: LMArena (CC BY 4.0), Epoch AI Benchmarking Hub (CC BY 4.0), model makers' cards, engine release notes
 (Basalt, NInfer, Strata). Prices in AUD (USD switchable), December 2026.
