@@ -29,6 +29,9 @@ machine instead:
 Three ways in: *I have a machine*, *I want a model*, *I have a budget*. Build your own machine from parts (cards,
 platform, RAM, or a unified-memory computer); it is saved on your device only.
 
+Context choices are 128k, 256k, 512k and 1M (1,000,000 tokens). Extended windows may require model-specific
+settings. At 512k and 1M, only runs recorded at the selected context count as measurements.
+
 Quality ranks models on available results for each use case. Benchmarks share a common scale and related
 versions share weight. Missing tests do not pull a model toward the median. The band indicates approximate
 uncertainty. Maker results carry less weight. Their standings are calibrated against independent tests
